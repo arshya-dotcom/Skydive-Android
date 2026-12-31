@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Skydive</string>
+    <string name="accessibility_description">اجازه می‌دهد دستیار Skydive صفحه‌نمایش را ببیند و روی گوشی ضربه بزند، تایپ کند و برنامه‌ها را باز کند.</string>
+</resources>
