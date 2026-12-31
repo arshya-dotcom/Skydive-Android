@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,7 +25,21 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug
 
+      - name: Copy APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk Skydive.apk
+
+      - name: Publish APK in releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Skydive Android
+          make_latest: 'true'
+          files: Skydive.apk
+          body: |
+            جدیدترین نسخه Skydive Android.
+            برای نصب، فایل Skydive.apk را دانلود و روی گوشی اندروید ۱۱ به بالا نصب کنید.
+
       - uses: actions/upload-artifact@v4
         with:
           name: skydive-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: Skydive.apk

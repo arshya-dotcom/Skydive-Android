@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.provider.Settings as AndroidSettings
 import android.speech.RecognitionListener
@@ -26,7 +27,7 @@ import java.util.Locale
 
 class MainActivity : Activity() {
 
-    private lateinit var statusView: TextView
+    private lateinit var serviceButton: Button
     private lateinit var logView: TextView
     private lateinit var scroll: ScrollView
     private lateinit var input: EditText
@@ -37,18 +38,15 @@ class MainActivity : Activity() {
     private lateinit var modelField: EditText
     private lateinit var baseUrlField: EditText
     private lateinit var historyPanel: LinearLayout
-    private lateinit var historyScroll: ScrollView
     private lateinit var historyList: LinearLayout
 
     private var recognizer: SpeechRecognizer? = null
 
     private val refresh: () -> Unit = {
-        statusView.text =
+        serviceButton.text =
             if (AgentService.instance != null) "سرویس دسترسی: فعال ✅"
-            else "سرویس دسترسی: غیرفعال ❌"
-        logView.text = Agent.logText().ifBlank {
-            "آماده است. یک دستور بنویسید یا دکمه میکروفون را بزنید."
-        }
+            else "فعال‌سازی سرویس دسترسی"
+        logView.text = Agent.logText().ifBlank { "آماده است. دستور خود را بنویسید یا بگویید." }
         sendButton.text = if (Agent.running) "توقف" else "ارسال"
         refreshHistory()
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
@@ -57,39 +55,44 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        root.setPadding(dp(12), dp(16), dp(12), dp(12))
-        root.setBackgroundColor(Color.parseColor("#F5F5F7"))
-        root.fitsSystemWindows = true
-
-        statusView = TextView(this).apply {
-            textSize = 14f
-            setTextColor(Color.parseColor("#333333"))
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(12), dp(16), dp(12), dp(12))
+            setBackgroundColor(Color.parseColor("#F5F5F7"))
+            fitsSystemWindows = true
         }
-        root.addView(statusView)
 
-        val serviceButton = button("فعال‌سازی سرویس دسترسی") {
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(this).apply {
+            text = "Skydive"
+            textSize = 20f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#1C1C1E"))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        header.addView(button("تنظیمات") {
+            settingsPanel.visibility =
+                if (settingsPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        })
+        root.addView(header)
+
+        serviceButton = button("فعال‌سازی سرویس دسترسی") {
             startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
         }
-        root.addView(serviceButton)
+        root.addView(serviceButton, matchWidth())
 
         settingsPanel = buildSettingsPanel()
         settingsPanel.visibility = View.GONE
         root.addView(settingsPanel)
 
-        val settingsButton = button("تنظیمات (کلید API و مدل)") {
-            settingsPanel.visibility =
-                if (settingsPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
-        root.addView(settingsButton)
-
         scroll = ScrollView(this)
         logView = TextView(this).apply {
-            textSize = 13f
+            textSize = 14f
             setTextColor(Color.parseColor("#1C1C1E"))
-            setTextIsSelectable(true)
         }
         scroll.addView(logView)
         root.addView(
@@ -105,7 +108,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         input = EditText(this).apply {
-            hint = "دستور خود را بنویسید…"
+            hint = "دستور شما…"
             inputType = InputType.TYPE_CLASS_TEXT
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
@@ -114,20 +117,22 @@ class MainActivity : Activity() {
         inputRow.addView(input)
         inputRow.addView(micButton)
         inputRow.addView(sendButton)
-        root.addView(inputRow)
+        root.addView(inputRow, matchWidth())
 
         setContentView(root)
     }
 
     private fun buildSettingsPanel(): LinearLayout {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#FFFFFF"))
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-        }
-        apiKeyField = editField("کلید API (مثلاً OpenRouter)", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        modelField = editField("نام مدل (مثلاً google/gemini-2.5-flash)", InputType.TYPE_CLASS_TEXT)
-        baseUrlField = editField("آدرس پایه API", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        apiKeyField = editField(
+            "کلید API (OpenRouter)",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        )
+        modelField = editField("مدل (مثلاً google/gemini-2.5-flash)", InputType.TYPE_CLASS_TEXT)
+        baseUrlField = editField(
+            "آدرس پایه API",
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        )
         apiKeyField.setText(Settings.apiKey(this))
         modelField.setText(Settings.model(this))
         baseUrlField.setText(Settings.baseUrl(this))
@@ -144,14 +149,64 @@ class MainActivity : Activity() {
         return panel
     }
 
+    private fun buildHistoryPanel(): LinearLayout {
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        headerRow.addView(TextView(this).apply {
+            text = "تاریخچه"
+            textSize = 14f
+            setTextColor(Color.parseColor("#666666"))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        headerRow.addView(button("پاک کردن") {
+            History.clear(this)
+            refreshHistory()
+        })
+        panel.addView(headerRow)
+        val historyScroll = ScrollView(this)
+        historyList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        historyScroll.addView(historyList)
+        panel.addView(
+            historyScroll,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(110))
+        )
+        return panel
+    }
+
+    private fun refreshHistory() {
+        val entries = History.load(this)
+        historyList.removeAllViews()
+        historyPanel.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
+        val format = SimpleDateFormat("MM/dd HH:mm", Locale.getDefault())
+        for (entry in entries) {
+            val time = format.format(Date(entry.time))
+            val row = TextView(this).apply {
+                text = "${entry.command}\n$time • ${entry.result.take(80)}"
+                textSize = 13f
+                setTextColor(Color.parseColor("#1C1C1E"))
+                setPadding(dp(6), dp(4), dp(6), dp(4))
+                setOnClickListener { rerun(entry.command) }
+            }
+            historyList.addView(row, matchWidth())
+        }
+    }
+
+    private fun rerun(command: String) {
+        if (Agent.running) {
+            toast("دستیار مشغول است")
+            return
+        }
+        input.setText(command)
+        Agent.start(this, command)
+    }
+
     private fun editField(hintText: String, type: Int): EditText =
         EditText(this).apply {
             hint = hintText
             inputType = type
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
         }
 
     private fun button(label: String, onClick: () -> Unit): Button =
@@ -160,6 +215,12 @@ class MainActivity : Activity() {
             isAllCaps = false
             setOnClickListener { onClick() }
         }
+
+    private fun matchWidth(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
 
     private fun onSendPressed() {
         if (Agent.running) {
@@ -258,66 +319,6 @@ class MainActivity : Activity() {
         recognizer?.destroy()
         recognizer = null
         super.onDestroy()
-    }
-
-    private fun buildHistoryPanel(): LinearLayout {
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val headerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val title = TextView(this).apply {
-            text = "تاریخچه دستورها"
-            textSize = 14f
-            setTextColor(Color.parseColor("#333333"))
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        headerRow.addView(title)
-        headerRow.addView(button("پاک کردن تاریخچه") {
-            History.clear(this)
-            refreshHistory()
-        })
-        panel.addView(headerRow)
-        historyScroll = ScrollView(this)
-        historyList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        historyScroll.addView(historyList)
-        panel.addView(
-            historyScroll,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(120))
-        )
-        return panel
-    }
-
-    private fun refreshHistory() {
-        val entries = History.load(this)
-        historyList.removeAllViews()
-        historyPanel.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
-        val format = SimpleDateFormat("MM/dd HH:mm", Locale.getDefault())
-        for (entry in entries) {
-            val time = format.format(Date(entry.time))
-            val row = TextView(this).apply {
-                text = "${entry.command}\n$time • ${entry.result.take(80)}"
-                textSize = 13f
-                setTextColor(Color.parseColor("#1C1C1E"))
-                setPadding(dp(8), dp(6), dp(8), dp(6))
-                setBackgroundColor(Color.parseColor("#FFFFFF"))
-                setOnClickListener { rerun(entry.command) }
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(4) }
-            }
-            historyList.addView(row)
-        }
-    }
-
-    private fun rerun(command: String) {
-        if (Agent.running) {
-            toast("دستیار مشغول است")
-            return
-        }
-        input.setText(command)
-        Agent.start(this, command)
     }
 
     private fun toast(message: String) {
