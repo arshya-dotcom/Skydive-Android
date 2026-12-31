@@ -1,6 +1,6 @@
 # Skydive Android
 
-## [📲 نصب Skydive](https://github.com/arshya-dotcom/Skydive-Android/releases/latest/download/Skydive.apk)
+## [📲 نصب Skydive](https://github.com/arshya-dotcom/Skydive-Android/releases/download/latest/Skydive.apk)
 
 روی دکمه بالا بزنید تا فایل `Skydive.apk` دانلود شود؛ بازش کنید و نصب کنید.
 
